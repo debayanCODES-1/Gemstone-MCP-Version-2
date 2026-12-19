@@ -1,0 +1,31 @@
+services:
+  gemstone:
+    build: .
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8787:8787"
+    environment:
+      GEMSTONE_TOKEN: ${GEMSTONE_TOKEN:?Set a random bearer token first}
+      GEMSTONE_SOURCES: ${GEMSTONE_SOURCES:-}
+      GEMSTONE_NAMESPACE: ${GEMSTONE_NAMESPACE:-compose}
+      GEMSTONE_TTL_MS: ${GEMSTONE_TTL_MS:-60000}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10

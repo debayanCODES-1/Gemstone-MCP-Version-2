@@ -1,0 +1,44 @@
+name: Gemstone CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      cache:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s
+          --health-timeout 2s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+        env:
+          TEST_REDIS_URL: redis://127.0.0.1:6379/0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - run: npm run benchmark
+      - name: Verify the container
+        run: |
+          export GEMSTONE_TOKEN="$(openssl rand -hex 32)"
+          trap 'docker compose down' EXIT
+          docker compose up --build --wait
+          curl -fsS --request POST http://127.0.0.1:8787/mcp \
+            -H "Authorization: Bearer $GEMSTONE_TOKEN" \
+            -H 'Accept: application/json, text/event-stream' \
+            -H 'Content-Type: application/json' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q gemstone_present
