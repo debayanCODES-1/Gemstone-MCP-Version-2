@@ -22,8 +22,12 @@ async function start() {
     }
     runtime.browserBase = url.origin;
     const app = httpApp(runtime);
-    const listener = app.listen(port, host, () => console.error("Gemstone browser workspace on " + url.origin));
-    listener.on("error", () => { console.error("Unable to bind HTTP listener"); void shutdown(); process.exitCode=1; });
+    const listener = app.listen(port, host);
+    await new Promise<void>((resolve, reject) => {
+      listener.once("listening", resolve);
+      listener.once("error", reject);
+    });
+    console.error("Gemstone browser workspace on " + url.origin);
     listener.requestTimeout = 15_000;
     listener.headersTimeout = 10_000;
     stops.push(() => new Promise(resolve => {
