@@ -2,7 +2,7 @@
 
 Gemstone turns an MCP tool result into an interactive chart, table, summary, checklist or code viewer. Filter rows, change metrics and switch views without asking the model to regenerate the answer.
 
-For named JSON sources, Gemstone caches the data and combines simultaneous reads. A chart and a table can share one fetch. Gemstone has no control over the model's own inference time.
+For named JSON sources, Gemstone caches data and combines simultaneous reads. The browser workspace also connects to an OpenAI-compatible Chat Completions endpoint, streams answers, supports cancellation and can reuse identical completed answers when requested. Model hardware and provider scheduling still determine raw generation speed.
 
 ![Interactive API traffic chart with sample data](docs/preview.png)
 
@@ -35,7 +35,7 @@ For a desktop MCP host with stdio support, adapt this example to its settings. U
 }
 ```
 
-The host launches the server. Running `node dist/index.js` directly waits for MCP messages on stdin. An [MCP Apps host](https://modelcontextprotocol.io/extensions/apps/build) displays the embedded controls. Other MCP clients receive a text preview and structured data. A standalone model needs a host or adapter.
+The host launches the server. Running `node dist/index.js` directly waits for MCP messages on stdin. An [MCP Apps host](https://modelcontextprotocol.io/extensions/apps/build) displays the embedded controls. Other MCP clients receive text and structured data and can use a browser view as described below.
 
 Try asking your assistant to use `gemstone_present` to compare Monday's 42 orders with Tuesday's 63. The tool input looks like this:
 
@@ -52,8 +52,50 @@ Try asking your assistant to use `gemstone_present` to compare Monday's 42 order
 | `gemstone_present` | Display inline `data` without caching it |
 | `gemstone_source` | Read a named `source`. Available only when endpoints are configured |
 | `gemstone_stats` | Inspect aggregate cache and fetch counters for the process. Takes `{}` |
+| `gemstone_open` | Create a five-minute browser view. Available with HTTP or `--web` |
+| `gemstone_ask` | Call the configured model. Accepts `messages` and optional `reuse` |
 
-The display tools accept optional `intent`, `title` and `view`. Use `auto`, `summary`, `table`, `chart`, `code` or `checklist`. Explicit choices take priority over intent and shape. Charts need numeric rows, checklists need a string list.
+The data display tools accept optional `intent`, `title` and `view`. Use `auto`, `summary`, `table`, `chart`, `code` or `checklist`. Explicit choices take priority over intent and shape. Charts need numeric rows, checklists need a string list.
+
+### Use the browser from any assistant
+
+Start the HTTP server with a random GEMSTONE_TOKEN as shown below, then open `http://127.0.0.1:8787/`. Enter that token to paste JSON, choose a view or ask your model. The token stays in the tab's memory and is cleared on disconnect or reload. Your model API key stays on the server.
+
+For a desktop host that only supports text and stdio, add `"--web"` after `dist/index.js` in its args and supply GEMSTONE_TOKEN in its environment. This starts both stdio and the companion browser workspace. Ask it to call `gemstone_open` with the same data used by `gemstone_present`. The result includes a browser link. Keep the MCP server running while opening it.
+
+Anyone holding a view link can read that presentation. Links expire after five minutes, on restart, or when evicted from the 64-view memory limit. They do not expose the model API or other views. The view ID travels in the URL fragment and is removed from the address bar once opened. For remote clients, configure GEMSTONE_PUBLIC_URL as the reachable HTTPS origin and set GEMSTONE_HOSTS and GEMSTONE_ORIGINS to match your gateway. A remote assistant cannot open a link pointing to your computer's loopback address.
+
+### Connect an OpenAI-compatible model
+
+Set these in the server environment using your endpoint's actual values:
+
+```powershell
+$env:GEMSTONE_MODEL_BASE_URL = 'https://your-provider.example/v1'
+$env:GEMSTONE_MODEL_ID = 'your-model-id'
+# Supply GEMSTONE_MODEL_API_KEY securely in this environment if required.
+npm run http
+```
+
+For stdio, put these settings in the host's server environment instead. The adapter sends a streaming POST to BASE_URL plus `/chat/completions`. HTTPS and loopback HTTP are supported. It accepts text deltas, requires normal completion and rejects tool calls, refusal, truncation and broken streams. It performs no automatic retry that could create duplicate charges.
+
+The browser shows text as it arrives and offers Stop. MCP callers use `gemstone_ask` with `{"messages":[{"role":"user","content":"Explain this result"}]}` and receive the completed answer. User and assistant message history is supported. System instructions are operator configuration.
+
+Answer reuse is off by default. Set `reuse:true`, or check the browser's reuse option, to reuse identical message histories within the workspace. Completed answers live in bounded process memory for 60 seconds by default. Concurrent identical opted-in calls share a generation and receive the prefix already produced. Stopping one caller leaves other callers running. Stopping the last caller aborts the upstream request. Partial answers are never cached.
+
+The model configuration supports:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| GEMSTONE_MODEL_BASE_URL | unset | Provider base URL. Enables the model adapter |
+| GEMSTONE_MODEL_ID | required when enabled | Exact provider model ID |
+| GEMSTONE_MODEL_API_KEY | unset | Server-side bearer credential if required |
+| GEMSTONE_MODEL_TOKEN_FIELD | max_completion_tokens | Use max_tokens for providers that require it |
+| GEMSTONE_MODEL_MAX_TOKENS | 1024 | Output budget from 1 to 8192 |
+| GEMSTONE_MODEL_TIMEOUT_MS | 60000 | Total request deadline, up to 120000 ms |
+| GEMSTONE_MODEL_CACHE_MS | 60000 | Opt-in answer lifetime, up to one hour |
+| GEMSTONE_MODEL_SYSTEM | concise-answer instruction | Operator system instruction, up to 8000 characters |
+
+Run `npm run test:provider` with your actual provider configuration to verify one live streaming request. It may incur provider charges and prints timing and character counts without response contents or credentials. The automated suite uses simulated endpoints and makes no claims about live provider speed or model-specific compatibility.
 
 ### Try cached reads
 
@@ -92,8 +134,11 @@ npm test
 npx playwright install chromium
 npm run test:ui
 npm run benchmark
+npm run benchmark:model
 ```
 
 Set `TEST_REDIS_URL` to an isolated Redis instance to include the live Redis test. Set `CHROME_CHANNEL=chrome` to reuse installed Chrome. The browser suite exercises all views at two widths and delivers a real tool result to a sandboxed iframe.
 
 The benchmark measures 25 uncached and 25 warm calls against a local endpoint with an artificial 40 ms delay. It also checks that 20 concurrent cold calls generate one fetch. Times cover source loading and view preparation. Model inference, MCP transport and browser rendering are outside the measurement.
+
+The model benchmark uses a simulated streaming provider to measure first-text time, completion time, cached reuse and 20 concurrent identical requests. Browser tests also cover the standalone workspace, early text, cancellation, answer reuse, the model MCP tool and a portable view opened by a client without MCP Apps.

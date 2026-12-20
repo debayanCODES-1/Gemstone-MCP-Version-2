@@ -32,11 +32,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
       - run: npm run benchmark
+      - run: npm run benchmark:model
       - name: Verify the container
         run: |
           export GEMSTONE_TOKEN="$(openssl rand -hex 32)"
           trap 'docker compose down' EXIT
           docker compose up --build --wait
+          curl -fsS http://127.0.0.1:8787/ -o /tmp/gemstone.html
+          grep -q Gemstone /tmp/gemstone.html
           curl -fsS --request POST http://127.0.0.1:8787/mcp \
             -H "Authorization: Bearer $GEMSTONE_TOKEN" \
             -H 'Accept: application/json, text/event-stream' \

@@ -11,9 +11,12 @@
     "test": "tsx --test test/*.test.ts",
     "start": "node dist/index.js",
     "http": "node dist/index.js --http",
+    "web": "node dist/index.js --web",
     "demo": "vite --host 127.0.0.1 --open /?demo=1",
     "benchmark": "tsx scripts/benchmark.ts",
-    "test:ui": "tsx scripts/browser.ts"
+    "test:ui": "tsx scripts/browser.ts && tsx scripts/workspace-browser.ts",
+    "benchmark:model": "tsx scripts/model-benchmark.ts",
+    "test:provider": "tsx scripts/check-model.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.7.5",
