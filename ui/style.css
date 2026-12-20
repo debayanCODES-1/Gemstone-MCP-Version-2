@@ -26,6 +26,22 @@
   --line: #33d49e;
 }
 * { box-sizing: border-box; }
+.workspace { padding: var(--pad); }
+.workspace h1 { padding: 0; font-size: 1.5rem; margin-bottom: 8px; }
+.workspace label { margin-top: 12px; }
+.workspace input[type=password], .workspace textarea {
+  width: 100%; padding: 12px; margin: 8px 0; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--wash); color: var(--ink); font: inherit;
+}
+.workspace textarea { resize: vertical; }
+.workspace .primary { background: var(--jade); color: var(--paper); padding: 10px 16px; border-radius: 8px; }
+.workspace button:disabled { opacity: .5; cursor: default; }
+.workspace details, .model-panel { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.workspace summary { cursor: pointer; font-weight: 600; }
+.workspace .answer { margin-top: 20px; padding: 16px; background: var(--wash); border-radius: 8px; }
+.workspace .prose { white-space: pre-wrap; }
+.workspace-error { color: #b42318; margin-top: 16px; }
+.reuse-option { font-size: .9rem; margin-bottom: 12px; }
 body, p, h1, dl, dd, pre { margin: 0; }
 body { overflow-wrap: anywhere; }
 .demo body {

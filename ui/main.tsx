@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { isResult, samples, views, type Result, type View } from "./model.js";
 import { Viewer } from "./views.js";
 import "./style.css";
+import { Workspace } from "./workspace.js";
 
 const demo = new URLSearchParams(location.search).get("demo") === "1" ||
   (window.parent === window && location.protocol === "file:");
 const cacheLabels = { hit: "Cache hit", miss: "Cache miss", shared: "Shared request", bypass: "Cache bypassed" };
+const standalone = !demo && window.parent === window && ["http:","https:"].includes(location.protocol);
 
 function Brand() {
   return <div className="brand">
@@ -32,7 +34,7 @@ function Gemstone() {
   const result = demo ? samples[sample] : incoming;
 
   useEffect(() => {
-    if (demo) return;
+    if (demo || standalone) return;
     if (window.parent === window) {
       setMessage("Open this view in an MCP Apps host, or add ?demo=1 to preview sample data.");
       return;
@@ -73,7 +75,7 @@ function Gemstone() {
         {views.map((view) => <option value={view} key={view}>{samples[view].title}</option>)}
       </select>}
     </header>
-    {result ? <>
+    {standalone ? <Workspace/> : result ? <>
       <Viewer key={demo ? sample : revision} result={result} />
       <footer>
         <span className="status">{cacheLabels[result.meta.cache]}</span>

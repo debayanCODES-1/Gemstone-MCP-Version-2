@@ -45,6 +45,29 @@ test("stdio offers a self-contained App and text fallback without external sourc
   assert.equal(invalid.isError, true);
 });
 
+test("stdio with --web creates a working portable link without an Apps-capable client", async t => {
+  const reservation=createServer();
+  const base=await listen(t,reservation);
+  await new Promise<void>(ok=>reservation.close(()=>ok()));
+  const client=new Client(clientInfo);
+  t.after(()=>client.close());
+  await client.connect(new StdioClientTransport({
+    command:process.execPath,args:["dist/index.js","--web"],
+    env:{GEMSTONE_TOKEN:token,PORT:new URL(base).port}
+  }));
+  const result=await client.callTool({name:"gemstone_open",arguments:{data:["First","Second"]}});
+  const url=JSON.stringify(result.content).match(/http:\/\/127\.0\.0\.1:\d+\/#view=[a-f0-9]{64}/)?.[0];
+  assert.ok(url);
+  const address=new URL(url);
+  const response=await fetch(address.origin+"/view",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({id:address.hash.slice(6)})});
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).view,"checklist");
+  const denied=await fetch(address.origin+"/api/present",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:'{"data":"test"}'});
+  assert.equal(denied.status,401);
+});
+
 test("HTTP honors view changes, shares one source, skips private requests and hides endpoints", async t => {
   let reads = 0;
   const upstream = await listen(t, createServer((_req, res) => {
